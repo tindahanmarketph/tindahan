@@ -8,13 +8,15 @@ import {
   ShieldCheck,
   X
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   formatTindaHanPrice,
   getOrderById,
   requestOrderRefund
 } from "../lib/orders";
+
+const MIN_DETAILS_LENGTH = 20;
 
 const REFUND_REASONS = [
   {
@@ -81,6 +83,11 @@ export default function RefundRequest() {
   const [selectedReason, setSelectedReason] = useState("");
   const [details, setDetails] = useState("");
   const [photos, setPhotos] = useState([]);
+  const [attempted, setAttempted] = useState(false);
+
+  const reasonRef = useRef(null);
+  const detailsRef = useRef(null);
+  const photosRef = useRef(null);
 
   useEffect(() => {
     let mounted = true;
@@ -118,14 +125,18 @@ export default function RefundRequest() {
     return REFUND_REASONS.find((reason) => reason.id === selectedReason);
   }, [selectedReason]);
 
-  const canSubmit = useMemo(() => {
-    return Boolean(
-      selectedReason &&
-        details.trim().length >= 20 &&
-        photos.length > 0 &&
-        !submitting
-    );
-  }, [selectedReason, details, photos.length, submitting]);
+  const detailsLength = details.trim().length;
+
+  const missing = useMemo(
+    () => ({
+      reason: !selectedReason,
+      details: detailsLength < MIN_DETAILS_LENGTH,
+      photos: photos.length === 0
+    }),
+    [selectedReason, detailsLength, photos.length]
+  );
+
+  const canSubmit = !missing.reason && !missing.details && !missing.photos;
 
   async function handlePhotoChange(event) {
     const files = Array.from(event.target.files || []);
@@ -156,7 +167,20 @@ export default function RefundRequest() {
   }
 
   async function handleRequestRefund() {
-    if (!order?.id || !canSubmit) return;
+    if (!order?.id || submitting) return;
+
+    if (!canSubmit) {
+      setAttempted(true);
+
+      const firstMissing = missing.reason
+        ? reasonRef.current
+        : missing.details
+        ? detailsRef.current
+        : photosRef.current;
+
+      firstMissing?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
 
     setSubmitting(true);
 
@@ -327,7 +351,14 @@ export default function RefundRequest() {
         </div>
       </section>
 
-      <section className="refund-request-card">
+      <section
+        ref={reasonRef}
+        className={
+          attempted && missing.reason
+            ? "refund-request-card has-error"
+            : "refund-request-card"
+        }
+      >
         <div className="refund-request-title-row">
           <AlertTriangle size={23} />
 
@@ -357,9 +388,22 @@ export default function RefundRequest() {
             </button>
           ))}
         </div>
+
+        {attempted && missing.reason && (
+          <p className="refund-field-error" role="alert">
+            Choose the reason that best describes the problem.
+          </p>
+        )}
       </section>
 
-      <section className="refund-request-card">
+      <section
+        ref={detailsRef}
+        className={
+          attempted && missing.details
+            ? "refund-request-card has-error"
+            : "refund-request-card"
+        }
+      >
         <div className="refund-request-title-row">
           <FileText size={23} />
 
@@ -379,11 +423,28 @@ export default function RefundRequest() {
             maxLength={1000}
           />
 
-          <small>{details.length}/1000 · Minimum 20 characters</small>
+          <small>
+            {detailsLength}/{MIN_DETAILS_LENGTH} characters minimum
+            {detailsLength >= MIN_DETAILS_LENGTH ? " ✓" : ""}
+          </small>
+
+          {attempted && missing.details && (
+            <p className="refund-field-error" role="alert">
+              Explain the problem in at least {MIN_DETAILS_LENGTH} characters
+              ({MIN_DETAILS_LENGTH - detailsLength} more).
+            </p>
+          )}
         </div>
       </section>
 
-      <section className="refund-request-card">
+      <section
+        ref={photosRef}
+        className={
+          attempted && missing.photos
+            ? "refund-request-card has-error"
+            : "refund-request-card"
+        }
+      >
         <div className="refund-request-title-row">
           <Camera size={23} />
 
@@ -428,6 +489,12 @@ export default function RefundRequest() {
             ))}
           </div>
         )}
+
+        {attempted && missing.photos && (
+          <p className="refund-field-error" role="alert">
+            Add at least one photo showing the problem.
+          </p>
+        )}
       </section>
 
       <section className="refund-request-card refund-next-card-fixed">
@@ -469,10 +536,30 @@ export default function RefundRequest() {
       </section>
 
       <section className="refund-request-actions">
+        <ul className="refund-checklist" aria-label="Required to send your request">
+          <li className={missing.reason ? "" : "done"}>
+            <span aria-hidden="true">{missing.reason ? "" : "✓"}</span>
+            Reason selected
+          </li>
+          <li className={missing.details ? "" : "done"}>
+            <span aria-hidden="true">{missing.details ? "" : "✓"}</span>
+            Explanation ({Math.min(detailsLength, MIN_DETAILS_LENGTH)}/{MIN_DETAILS_LENGTH} characters)
+          </li>
+          <li className={missing.photos ? "" : "done"}>
+            <span aria-hidden="true">{missing.photos ? "" : "✓"}</span>
+            At least 1 photo
+          </li>
+        </ul>
+
         <button
           type="button"
-          className="refund-primary-button"
-          disabled={!canSubmit}
+          className={
+            canSubmit
+              ? "refund-primary-button"
+              : "refund-primary-button is-incomplete"
+          }
+          disabled={submitting}
+          aria-disabled={!canSubmit}
           onClick={handleRequestRefund}
         >
           {submitting ? "Sending request..." : "Request refund"}

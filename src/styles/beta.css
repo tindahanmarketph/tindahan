@@ -121,3 +121,47 @@
   margin: 16px 0 0 !important;
   box-sizing: border-box !important;
 }
+
+/* Demande de remboursement : liste des éléments obligatoires + erreurs visibles */
+.refund-checklist {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+  border-radius: 14px;
+  background: #f1f5f4;
+  font-size: 14px;
+  font-weight: 600;
+  color: #33423f;
+}
+.refund-checklist li { display: flex; align-items: center; gap: 10px; }
+.refund-checklist li span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border: 2px solid #b8c4c1;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 1;
+  color: #fff;
+}
+.refund-checklist li.done { color: #0b5f5b; }
+.refund-checklist li.done span { border-color: #0e7c78; background: #0e7c78; }
+
+.refund-request-card.has-error {
+  border-color: #cc4510 !important;
+  box-shadow: 0 0 0 2px rgba(204, 69, 16, 0.18) !important;
+}
+.refund-field-error {
+  margin: 10px 0 0 !important;
+  color: #b33b0b !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
+.refund-primary-button.is-incomplete:not(:disabled) {
+  opacity: 0.55;
+}
