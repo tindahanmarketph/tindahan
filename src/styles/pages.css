@@ -1161,7 +1161,9 @@ a.settings-row {
 .idv-test { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 10px 12px; border: 1px solid #f3c9a8; border-radius: 10px; background: #fff4e8; color: #8a3b00; font-size: 13px; font-weight: 600; }
 .idv-test svg { flex: none; margin-top: 1px; }
 .idv-field { display: grid; gap: 6px; margin: 14px 0 6px; font-weight: 700; font-size: 14px; }
-.idv-field input, .idv-field select { min-height: 48px; padding: 0 12px; border: 1px solid #cdd6d6; border-radius: 12px; background: #ffffff; font: inherit; }
+.idv-field input, .idv-field select { box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; min-height: 48px; padding: 0 12px; border: 1px solid #cdd6d6; border-radius: 12px; background: #ffffff; font: inherit; }
+.idv-field input[type="date"] { -webkit-appearance: none; appearance: none; display: block; text-align: left; }
+.idv-field input[type="date"]::-webkit-date-and-time-value { text-align: left; min-height: 1.4em; }
 .idv-hint { margin: 6px 0 12px; color: #607174; font-size: 13px; text-align: center; }
 .idv-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
 .idv-photos:has(> :only-child) { grid-template-columns: 1fr; }

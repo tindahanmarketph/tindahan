@@ -263,7 +263,7 @@ function buildLabelHtml(order, seller) {
   <h2>From (seller)</h2>
   <p><strong>${escapeHtml(seller.fullName)}</strong><br>${escapeHtml(seller.mobileNumber)}<br>${escapeHtml(line(seller.street))}<br>${escapeHtml(line(seller.barangay, seller.city))}<br>${escapeHtml(line(seller.province, seller.postalCode))}</p>
   <h2>Parcel</h2>
-  <p>${escapeHtml(order.listingTitle)} · 1 item</p>
+  <p>1 item</p>
   <div class="bars">${bars}</div>
 </div></body></html>`;
 }
@@ -697,10 +697,14 @@ export default function ShippingLabel() {
               <br />
               {[sellerDetails.barangay, sellerDetails.city].filter(Boolean).join(", ")}
               <br />
-              {[sellerDetails.province, sellerDetails.postalCode].filter(Boolean).join(" ")}{" "}
+              {[sellerDetails.province, sellerDetails.postalCode].filter(Boolean).join(" ")}
+            </p>
+          )}
+
+          {!missingSellerDetails && (
               <button
                 type="button"
-                className="parcel-outline-button"
+                className="parcel-outline-button shipping-label-edit-button"
                 onClick={() => {
                   setSenderErrors({});
                   setShowSenderForm(true);
@@ -708,7 +712,6 @@ export default function ShippingLabel() {
               >
                 Edit
               </button>
-            </p>
           )}
         </div>
 

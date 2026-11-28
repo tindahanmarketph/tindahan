@@ -113,3 +113,11 @@
   .guest-hero-card p { display: none; }
   .home-trust-section { display: none; }
 }
+
+/* Étiquette d'expédition : le bouton « Edit » ne colle plus aux informations vendeur */
+.shipping-label-edit-button {
+  display: block !important;
+  width: 100% !important;
+  margin: 16px 0 0 !important;
+  box-sizing: border-box !important;
+}
