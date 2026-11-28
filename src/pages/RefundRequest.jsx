@@ -16,7 +16,7 @@ import {
   requestOrderRefund
 } from "../lib/orders";
 
-const MIN_DETAILS_LENGTH = 20;
+const MAX_DETAILS_LENGTH = 300;
 
 const REFUND_REASONS = [
   {
@@ -130,7 +130,7 @@ export default function RefundRequest() {
   const missing = useMemo(
     () => ({
       reason: !selectedReason,
-      details: detailsLength < MIN_DETAILS_LENGTH,
+      details: detailsLength === 0,
       photos: photos.length === 0
     }),
     [selectedReason, detailsLength, photos.length]
@@ -420,18 +420,16 @@ export default function RefundRequest() {
             value={details}
             onChange={(event) => setDetails(event.target.value)}
             placeholder="Example: the item arrived damaged, the color is different, the size does not match the listing, or an accessory is missing..."
-            maxLength={1000}
+            maxLength={MAX_DETAILS_LENGTH}
           />
 
           <small>
-            {detailsLength}/{MIN_DETAILS_LENGTH} characters minimum
-            {detailsLength >= MIN_DETAILS_LENGTH ? " ✓" : ""}
+            {details.length}/{MAX_DETAILS_LENGTH} characters maximum
           </small>
 
           {attempted && missing.details && (
             <p className="refund-field-error" role="alert">
-              Explain the problem in at least {MIN_DETAILS_LENGTH} characters
-              ({MIN_DETAILS_LENGTH - detailsLength} more).
+              Add a short explanation of the problem (up to {MAX_DETAILS_LENGTH} characters).
             </p>
           )}
         </div>
@@ -543,7 +541,7 @@ export default function RefundRequest() {
           </li>
           <li className={missing.details ? "" : "done"}>
             <span aria-hidden="true">{missing.details ? "" : "✓"}</span>
-            Explanation ({Math.min(detailsLength, MIN_DETAILS_LENGTH)}/{MIN_DETAILS_LENGTH} characters)
+            Short explanation (max {MAX_DETAILS_LENGTH} characters)
           </li>
           <li className={missing.photos ? "" : "done"}>
             <span aria-hidden="true">{missing.photos ? "" : "✓"}</span>
