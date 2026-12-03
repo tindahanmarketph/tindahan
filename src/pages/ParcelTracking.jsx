@@ -25,7 +25,8 @@ import {
   markReturnInTransit,
   markReturnReceived,
   notifyHomeDeliveryTomorrow,
-  releaseRefund
+  releaseRefund,
+  requestOrderRefund
 } from "../lib/orders";
 import {
   REFUND_STEPS,
@@ -330,6 +331,14 @@ export default function ParcelTracking() {
           actions: [
             { key: "approve", label: "Simulate: TindaHan approves the refund", run: approveRefundRequest, primary: true },
             { key: "decline", label: "Simulate: TindaHan declines", run: declineRefundRequest }
+          ]
+        };
+      case "approved":
+        if (isBuyer) return null;
+        return {
+          hint: "Testing as the seller? Simulate the buyer dropping off the return parcel:",
+          actions: [
+            { key: "return_drop_sim", label: "Simulate: buyer drops off the return parcel", run: confirmReturnDropOff, primary: true }
           ]
         };
       case "return_shipped":
@@ -887,8 +896,31 @@ export default function ParcelTracking() {
             </button>
           )}
 
+          {["delivered", "ready_for_pickup"].includes(order.status) && (
+            <button
+              type="button"
+              className="parcel-outline-button"
+              disabled={Boolean(loadingAction)}
+              onClick={() =>
+                runRefundAction("sim_report", (id) =>
+                  requestOrderRefund(id, {
+                    reason: "Item not as described",
+                    details: "Beta simulation: problem reported on behalf of the buyer.",
+                    photosCount: 1,
+                    returnMethod: "to_be_selected_after_review",
+                    returnPoint: null
+                  })
+                )
+              }
+            >
+              {loadingAction === "sim_report"
+                ? "Reporting..."
+                : "Simulate: buyer reports a problem (beta)"}
+            </button>
+          )}
+
           {!canSellerPrepareShipment(order) &&
-            !["dropped_off", "in_transit", "delivery_scheduled"].includes(
+            !["dropped_off", "in_transit", "delivery_scheduled", "delivered", "ready_for_pickup"].includes(
               order.status
             ) && (
               <p className="refund-status-note">
