@@ -165,3 +165,26 @@
 .refund-primary-button.is-incomplete:not(:disabled) {
   opacity: 0.55;
 }
+
+/* ---------- Parcours remboursement / retour ---------- */
+.refund-flow-card{margin:16px;padding:16px;border:1px solid #F3E3D9;border-radius:16px;background:#FFFBF8;display:flex;flex-direction:column;gap:14px}
+.refund-flow-head{display:flex;gap:12px;align-items:flex-start;color:#0B5F5B}
+.refund-flow-head svg{flex-shrink:0;margin-top:2px}
+.refund-flow-head strong{display:block;font-size:16px;color:#1B2527}
+.refund-flow-head p{margin:4px 0 0;font-size:14px;line-height:1.45;color:#33423F}
+.refund-flow-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.refund-flow-steps li{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#5B6B6E;text-align:center}
+.refund-flow-steps li span{width:26px;height:26px;border-radius:50%;border:2px solid #D5DDDB;background:#fff;display:flex;align-items:center;justify-content:center;font-size:12px}
+.refund-flow-steps li.done{color:#0B5F5B}
+.refund-flow-steps li.done span{background:#0E7C78;border-color:#0E7C78;color:#fff}
+.refund-flow-steps li.current{color:#1B2527}
+.refund-flow-steps li.current span{border-color:#FF6B2C;color:#CC4510}
+.refund-flow-tracking{display:flex;gap:10px;align-items:center;padding:12px;border-radius:12px;background:#fff;border:1px solid #E3E9E7;color:#0B5F5B}
+.refund-flow-tracking p{margin:0;font-size:12px;color:#5B6B6E;display:flex;flex-direction:column}
+.refund-flow-tracking strong{font-size:15px;color:#1B2527;letter-spacing:.02em}
+.refund-flow-deadline{margin:0;font-size:13px;font-weight:600;color:#CC4510}
+.refund-flow-instructions{display:flex;flex-direction:column;gap:10px;font-size:14px;color:#33423F}
+.refund-flow-instructions ul{margin:0;padding-left:18px;line-height:1.5}
+.refund-sim-box{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px dashed #0E7C78;border-radius:12px;background:#F1F9F8}
+.refund-sim-box>span{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#0B5F5B}
+.refund-sim-box p{margin:0;font-size:13px;color:#33423F}

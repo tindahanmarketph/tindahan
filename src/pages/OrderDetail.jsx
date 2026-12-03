@@ -25,7 +25,7 @@ import {
   formatTindaHanPrice,
   getOrderById,
   getOrderDeadlineInfo,
-  getOrderStatusLabel,
+  getOrderDisplayStatus,
   isOrderActive,
   markParcelDroppedOff,
   PRE_SHIPMENT_STATUSES,
@@ -193,7 +193,7 @@ export default function OrderDetail() {
               {isSeller ? `Buyer paid ₱${formatTindaHanPrice(order.total)}` : `Total ₱${formatTindaHanPrice(order.total)}`}
             </span>
             <p className={order.status === "expired" ? "order-expired-badge" : ""} data-testid="order-status">
-              {getOrderStatusLabel(order.status)}
+              {getOrderDisplayStatus(order)}
             </p>
           </div>
         </div>

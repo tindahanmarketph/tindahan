@@ -12,15 +12,30 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import {
+  approveRefundRequest,
   completeOrder,
+  confirmReturnDropOff,
+  declineRefundRequest,
   formatOrderDate,
   formatOrderDateTime,
   getOrderById,
   markParcelDelivered,
   markParcelInTransit,
   markParcelReadyForPickup,
-  notifyHomeDeliveryTomorrow
+  markReturnInTransit,
+  markReturnReceived,
+  notifyHomeDeliveryTomorrow,
+  releaseRefund
 } from "../lib/orders";
+import {
+  REFUND_STEPS,
+  RETURN_DEADLINE_DAYS,
+  getRefundCopy,
+  getRefundRank,
+  getRefundStage,
+  getReturnDeadline,
+  getReturnTrackingNumber
+} from "../lib/refundFlow";
 
 const TRACKING_VISIBLE_STATUSES = [
   "dropped_off",
@@ -29,7 +44,8 @@ const TRACKING_VISIBLE_STATUSES = [
   "delivery_scheduled",
   "delivered",
   "completed",
-  "refund_requested"
+  "refund_requested",
+  "refunded"
 ];
 
 function getReadableStatus(status) {
@@ -184,6 +200,11 @@ export default function ParcelTracking() {
   }, [user?.id, order?.buyerId]);
 
   const trackingAvailable = canTrackParcel(order);
+  const refundStage = useMemo(() => getRefundStage(order), [order]);
+  const returnTrackingNumber = useMemo(
+    () => getReturnTrackingNumber(order),
+    [order]
+  );
 
   const orderedEvents = useMemo(() => {
     return [...(order?.trackingEvents || [])];
@@ -283,6 +304,159 @@ export default function ParcelTracking() {
     } finally {
       setLoadingAction("");
     }
+  }
+
+  async function runRefundAction(key, action) {
+    if (!order?.id || loadingAction) return;
+
+    setLoadingAction(key);
+
+    try {
+      const updatedOrder = await action(order.id);
+      await refreshOrder(updatedOrder);
+    } catch (error) {
+      console.error("Refund step error:", error);
+      alert(error.message || "Unable to update this refund.");
+    } finally {
+      setLoadingAction("");
+    }
+  }
+
+  function getSimulationStep() {
+    switch (refundStage) {
+      case "review":
+        return {
+          hint: "In the live app, TindaHan reviews the photos and explanation. Choose the decision:",
+          actions: [
+            { key: "approve", label: "Simulate: TindaHan approves the refund", run: approveRefundRequest, primary: true },
+            { key: "decline", label: "Simulate: TindaHan declines", run: declineRefundRequest }
+          ]
+        };
+      case "return_shipped":
+        return {
+          hint: "The carrier scans the return parcel.",
+          actions: [
+            { key: "return_transit", label: "Simulate: return in transit", run: markReturnInTransit, primary: true }
+          ]
+        };
+      case "return_in_transit":
+        return {
+          hint: "The return parcel reaches the seller.",
+          actions: [
+            { key: "return_received", label: "Simulate: seller receives the return", run: markReturnReceived, primary: true }
+          ]
+        };
+      case "return_received":
+        return {
+          hint: "TindaHan checks the item, then releases the refund.",
+          actions: [
+            { key: "release", label: "Simulate: TindaHan releases the refund", run: releaseRefund, primary: true }
+          ]
+        };
+      default:
+        return null;
+    }
+  }
+
+  function renderRefundSection() {
+    const role = isBuyer ? "buyer" : "seller";
+    const copy = getRefundCopy(refundStage, role);
+    const rank = getRefundRank(refundStage);
+    const declined = refundStage === "declined";
+    const simulation = getSimulationStep();
+
+    return (
+      <section className="refund-flow-card">
+        <div className="refund-flow-head">
+          <ShieldCheck size={22} />
+
+          <div>
+            <strong>{copy.title}</strong>
+            <p>{copy.text}</p>
+          </div>
+        </div>
+
+        {!declined && (
+          <ol className="refund-flow-steps" aria-label="Refund progress">
+            {REFUND_STEPS.map((step, index) => {
+              const done = rank >= step.doneAt;
+              const current =
+                !done && (index === 0 || rank >= REFUND_STEPS[index - 1].doneAt);
+
+              return (
+                <li
+                  key={step.id}
+                  className={done ? "done" : current ? "current" : ""}
+                >
+                  <span>{done ? <Check size={14} /> : index + 1}</span>
+                  {step.label}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+
+        {returnTrackingNumber && (
+          <div className="refund-flow-tracking">
+            <Truck size={18} />
+            <p>
+              Return tracking · {order.carrier || "J&T Express"}
+              <strong>{returnTrackingNumber}</strong>
+            </p>
+          </div>
+        )}
+
+        {refundStage === "approved" && (
+          <p className="refund-flow-deadline">
+            Return the item before {formatOrderDate(getReturnDeadline(order))}
+          </p>
+        )}
+
+        {isBuyer && refundStage === "approved" && (
+          <div className="refund-flow-instructions">
+            <strong>How to return the item</strong>
+
+            <ul>
+              <li>Pack the item as you received it, with all its accessories.</li>
+              <li>Drop it at any {order.carrier || "J&T Express"} branch within {RETURN_DEADLINE_DAYS} days.</li>
+              <li>Then tap the button below to get your return tracking number.</li>
+            </ul>
+
+            <button
+              type="button"
+              className="parcel-primary-button"
+              disabled={Boolean(loadingAction)}
+              onClick={() => runRefundAction("return_drop", confirmReturnDropOff)}
+            >
+              {loadingAction === "return_drop"
+                ? "Creating return tracking..."
+                : "I dropped off the parcel"}
+            </button>
+          </div>
+        )}
+
+        {simulation && (
+          <div className="refund-sim-box">
+            <span>Beta simulation · TindaHan team</span>
+            <p>{simulation.hint}</p>
+
+            {simulation.actions.map((action) => (
+              <button
+                key={action.key}
+                type="button"
+                className={
+                  action.primary ? "parcel-primary-button" : "parcel-outline-button"
+                }
+                disabled={Boolean(loadingAction)}
+                onClick={() => runRefundAction(action.key, action.run)}
+              >
+                {loadingAction === action.key ? "Updating..." : action.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+    );
   }
 
   function handleSaveInstructions() {
@@ -549,14 +723,34 @@ export default function ParcelTracking() {
         </section>
       )}
 
-      {isBuyer && trackingAvailable && order.deliveryMethod !== "meetup" ? (
+      {isBuyer && trackingAvailable && !refundStage && order.deliveryMethod !== "meetup" ? (
         renderBuyerReviewCard()
       ) : (
         <>
           <section className="parcel-tracking-hero">
-            <span>{getReadableStatus(order.status)}</span>
+            <span>
+              {refundStage
+                ? getRefundCopy(refundStage, isBuyer ? "buyer" : "seller").label
+                : getReadableStatus(order.status)}
+            </span>
 
-            {trackingAvailable ? (
+            {refundStage ? (
+              <>
+                <h2>
+                  {getRefundCopy(refundStage, isBuyer ? "buyer" : "seller").title}
+                </h2>
+
+                <div className="parcel-tracking-number">
+                  <Truck size={18} />
+                  <p>
+                    {returnTrackingNumber
+                      ? "Return tracking"
+                      : `${order.carrier || "J&T Express"} · original parcel`}
+                    <strong>{returnTrackingNumber || order.trackingNumber}</strong>
+                  </p>
+                </div>
+              </>
+            ) : trackingAvailable ? (
               <>
                 <h2>
                   Estimated delivery
@@ -622,6 +816,8 @@ export default function ParcelTracking() {
           </div>
         </section>
       )}
+
+      {refundStage && renderRefundSection()}
 
       <section className="parcel-tracking-timeline">
         <h3>{trackingAvailable ? "Tracking information" : "Order information"}</h3>

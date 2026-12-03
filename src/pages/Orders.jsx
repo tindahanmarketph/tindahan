@@ -17,7 +17,7 @@ import {
   formatOrderDateTime,
   formatTindaHanPrice,
   getOrderDeadlineInfo,
-  getOrderStatusLabel as getStatusLabel,
+  getOrderDisplayStatus,
   getStoredOrders,
   PRE_SHIPMENT_STATUSES,
   sweepOverdueOrders,
@@ -97,7 +97,7 @@ export default function Orders() {
   }
 
   function getOrderStatusLabel(order) {
-    return getStatusLabel(order.status);
+    return getOrderDisplayStatus(order);
   }
 
   /* Montant affiché : l'acheteur voit le total payé, le vendeur le net (0 % de frais). */

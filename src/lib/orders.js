@@ -5,6 +5,12 @@ import {
 } from "./featureFlags";
 import { validateAddress } from "./addressBook";
 import {
+  REFUND_EVENT,
+  RETURN_DEADLINE_DAYS,
+  getRefundStage,
+  newReturnTrackingNumber
+} from "./refundFlow";
+import {
   addDays,
   createTrackingNumber,
   formatRealtimeDate,
@@ -1604,6 +1610,163 @@ export async function requestOrderRefund(
 
 /*
  * ============================================================
+ * REFUND FLOW — validation TindaHan, retour du produit, remboursement
+ * (SIMULÉ en bêta : les actions « TindaHan » sont déclenchées à la main
+ *  depuis la page de suivi, via les boutons « Simulate »)
+ * ============================================================
+ */
+
+async function requireRefundStage(orderId, allowedStages, message) {
+  const order = await getOrderById(orderId);
+
+  if (!order) throw new Error("Order not found.");
+
+  const stage = getRefundStage(order);
+
+  if (!allowedStages.includes(stage)) {
+    throw new Error(message || "This step is not available for this order right now.");
+  }
+
+  return order;
+}
+
+async function refundStep(order, { title, description, messageType, messageText, updates = null }) {
+  let current = order;
+
+  if (updates) {
+    current = await updateOrder(order.id, updates);
+  }
+
+  await addOrderTrackingEvent(order.id, {
+    title,
+    description,
+    completed: true
+  });
+
+  try {
+    await sendOrderConversationUpdate(current, messageType, messageText);
+  } catch {
+    /* le message de conversation ne doit pas bloquer l'étape */
+  }
+
+  return getOrderById(order.id);
+}
+
+/** TindaHan (simulé) approuve la demande : l'acheteur doit renvoyer le produit. */
+export async function approveRefundRequest(orderId) {
+  const order = await requireRefundStage(
+    orderId,
+    ["review"],
+    "This refund request has already been reviewed."
+  );
+
+  return refundStep(order, {
+    title: REFUND_EVENT.approved,
+    description: `TindaHan reviewed the evidence and approved the refund. The buyer must return the item within ${RETURN_DEADLINE_DAYS} days.`,
+    messageType: "refund_requested",
+    messageText:
+      "TindaHan approved the refund. The buyer must now return the item. The payment stays protected until the seller receives it."
+  });
+}
+
+/** TindaHan (simulé) refuse : la commande est clôturée et le vendeur est payé. */
+export async function declineRefundRequest(orderId) {
+  const order = await requireRefundStage(
+    orderId,
+    ["review"],
+    "This refund request has already been reviewed."
+  );
+
+  return refundStep(order, {
+    title: REFUND_EVENT.declined,
+    description:
+      "TindaHan could not confirm the problem from the evidence provided. The order is closed and the payment is released to the seller.",
+    messageType: "order_completed",
+    messageText:
+      "TindaHan declined the refund request. The order is closed and the payment is released to the seller.",
+    updates: {
+      status: "completed",
+      completed_at: new Date().toISOString()
+    }
+  });
+}
+
+/** L'acheteur dépose le colis retour : un NOUVEAU numéro de suivi est créé. */
+export async function confirmReturnDropOff(orderId) {
+  const order = await requireRefundStage(
+    orderId,
+    ["approved"],
+    "The return can only be sent after TindaHan approves the refund."
+  );
+
+  const returnTrackingNumber = newReturnTrackingNumber();
+
+  return refundStep(order, {
+    title: REFUND_EVENT.returnDropped,
+    description: `The buyer dropped off the return parcel at ${
+      order.carrier || "J&T Express"
+    }. Return tracking number: ${returnTrackingNumber}.`,
+    messageType: "refund_requested",
+    messageText: `The buyer dropped off the return parcel. Return tracking number: ${returnTrackingNumber}.`
+  });
+}
+
+/** (Simulation transporteur) le colis retour est en transit. */
+export async function markReturnInTransit(orderId) {
+  const order = await requireRefundStage(
+    orderId,
+    ["return_shipped"],
+    "The return parcel has not been dropped off yet."
+  );
+
+  return refundStep(order, {
+    title: REFUND_EVENT.returnTransit,
+    description: "The return parcel is on its way to the seller.",
+    messageType: "refund_requested",
+    messageText: "The return parcel is on its way to the seller."
+  });
+}
+
+/** (Simulation) le vendeur reçoit le produit : TindaHan fait un dernier contrôle. */
+export async function markReturnReceived(orderId) {
+  const order = await requireRefundStage(
+    orderId,
+    ["return_in_transit"],
+    "The return parcel is not in transit yet."
+  );
+
+  return refundStep(order, {
+    title: REFUND_EVENT.returnReceived,
+    description:
+      "The seller received the returned item. TindaHan is making a last check before releasing the refund.",
+    messageType: "refund_requested",
+    messageText:
+      "The seller received the returned item. TindaHan is making a last check before releasing the refund."
+  });
+}
+
+/** TindaHan (simulé) libère le remboursement vers le portefeuille de l'acheteur. */
+export async function releaseRefund(orderId) {
+  const order = await requireRefundStage(
+    orderId,
+    ["return_received"],
+    "The refund can only be released after the seller received the return."
+  );
+
+  return refundStep(order, {
+    title: REFUND_EVENT.released,
+    description: `₱${formatRealtimePrice(
+      order.total
+    )} was sent to the buyer's TindaHan wallet (simulated during the beta).`,
+    messageType: "refund_released",
+    messageText:
+      "TindaHan released the refund to the buyer's wallet. This order is now closed.",
+    updates: { status: "refunded" }
+  });
+}
+
+/*
+ * ============================================================
  * SAFE MEET-UP
  * ============================================================
  */
@@ -1824,6 +1987,27 @@ export async function sweepOverdueOrders(orders) {
   }
 
   return closed;
+}
+
+/** Libellé d'une commande : tient compte de l'étape de remboursement. */
+export function getOrderDisplayStatus(order) {
+  const stage = getRefundStage(order);
+
+  if (stage) {
+    const labels = {
+      review: "Refund under review",
+      approved: "Return the item",
+      return_shipped: "Return dropped off",
+      return_in_transit: "Return in transit",
+      return_received: "Return received",
+      refunded: "Refunded",
+      declined: "Refund declined"
+    };
+
+    return labels[stage];
+  }
+
+  return getOrderStatusLabel(order?.status);
 }
 
 /** Libellé affichable et teinte pour chaque statut (cahier L1.3 / L5.2). */

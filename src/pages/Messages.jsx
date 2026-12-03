@@ -1,5 +1,6 @@
 import { formatOfferExpiry, getOfferEffectiveStatus } from "../lib/offers";
 import { markConversationSeen, useUnreadConversationIds } from "../lib/unreadMessages";
+import { getRefundCopy, getRefundStage } from "../lib/refundFlow";
 import {
   Bell,
   Camera,
@@ -67,7 +68,8 @@ const ORDER_MESSAGE_TYPES = [
   "delivery_tomorrow",
   "parcel_delivered",
   "order_completed",
-  "refund_requested"
+  "refund_requested",
+  "refund_released"
 ];
 
 const SWIPE_DELETE_WIDTH = 92;
@@ -143,7 +145,8 @@ function canTrackParcel(order) {
     "delivery_scheduled",
     "delivered",
     "completed",
-    "refund_requested"
+    "refund_requested",
+    "refunded"
   ].includes(order?.status);
 }
 
@@ -493,6 +496,19 @@ function canBuyerReviewOrder(order) {
 }
 
 function getBuyerOrderCopy(order) {
+  const refundStage = getRefundStage(order);
+
+  if (refundStage) {
+    const copy = getRefundCopy(refundStage, "buyer");
+
+    return {
+      title: copy.title,
+      text: copy.text,
+      showTrack: true,
+      showReviewActions: false
+    };
+  }
+
   if (order?.status === "completed") {
     return {
       title: "Order accepted",
@@ -974,11 +990,19 @@ function MessageOrderCard({
     );
   }
 
-  const orderTitle = isSellerOrder
+  const refundStage = getRefundStage(order);
+  const sellerRefundCopy =
+    isSellerOrder && refundStage ? getRefundCopy(refundStage, "seller") : null;
+
+  const orderTitle = sellerRefundCopy
+    ? sellerRefundCopy.title
+    : isSellerOrder
     ? "Your item has been sold"
     : buyerCopy.title;
 
-  const orderMessage = isSellerOrder
+  const orderMessage = sellerRefundCopy
+    ? sellerRefundCopy.text
+    : isSellerOrder
     ? trackingAvailable
       ? "The parcel has been deposited. Tracking is now available."
       : `The buyer has paid. Ship the parcel before ${formatOrderDate(
@@ -1070,7 +1094,7 @@ function MessageOrderCard({
                 onClick={() => navigate(`/tracking/${order.id}`)}
               >
                 <Truck size={15} />
-                Track parcel
+                {refundStage ? "Track refund" : "Track parcel"}
               </button>
             )}
 
@@ -1101,7 +1125,7 @@ function MessageOrderCard({
                 onClick={() => navigate(`/tracking/${order.id}`)}
               >
                 <Truck size={15} />
-                Track parcel
+                {refundStage ? "Track refund" : "Track parcel"}
               </button>
             )}
 

@@ -81,8 +81,37 @@ export function summarizeWallet(rows) {
   return { pending, available, history, pendingOrders };
 }
 
+/** Remboursements reçus en tant qu'acheteur (simulés en bêta) : créditent le solde. */
+async function loadBuyerRefunds(userId) {
+  if (!userId) return [];
+
+  const { data, error } = await supabase
+    .from("orders")
+    .select("*")
+    .eq("buyer_id", userId)
+    .eq("status", "refunded");
+
+  if (error) return [];
+  return data || [];
+}
+
 export async function loadWalletSummary(userId) {
-  return summarizeWallet(await loadSellerOrders(userId));
+  const summary = summarizeWallet(await loadSellerOrders(userId));
+  const refunds = await loadBuyerRefunds(userId);
+
+  refunds.forEach((row) => {
+    const amount = toNumber(row.total ?? row.item_price);
+    summary.available += amount;
+    summary.history.push({
+      id: `refund-${row.id}`,
+      title: `Refund: ${orderTitle(row)}`,
+      amount,
+      date: row.updated_at || row.created_at
+    });
+  });
+
+  summary.history.sort((x, y) => new Date(y.date || 0) - new Date(x.date || 0));
+  return summary;
 }
 
 /* ---------- badges ---------- */
