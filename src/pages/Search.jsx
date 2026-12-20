@@ -1,27 +1,18 @@
 import { Link } from "react-router-dom";
 import { CATEGORIES } from "../lib/categories";
+import CategoryIcon, {
+  CategoryIconSprite,
+  hasCategoryIcon
+} from "../components/CategoryIcon";
 
-const categoryVisuals = {
-  women: "👗",
-  men: "🧥",
-  designer: "👜",
-  kids: "🧸",
-  home: "🛋️",
-  electronics: "📱",
-  entertainment: "📚",
-  hobbies: "🎨",
-  sports: "🏓",
-  pets: "🐾",
-  beauty: "💄",
-  school_office: "🎒",
-  local_cultural: "🇵🇭",
-  travel_motorbike: "🛵"
-};
+/* Emojis conservés uniquement en secours pour une catégorie sans icône dessinée. */
+const fallbackEmoji = "✨";
 
 export default function SearchPage() {
   return (
     <main className="mobile-search-page clean-mobile-search-page">
       <section className="mobile-category-grid">
+        <CategoryIconSprite />
         {CATEGORIES.map((category) => (
           <Link
             key={category.id}
@@ -31,7 +22,11 @@ export default function SearchPage() {
             <strong>{category.label}</strong>
 
             <span className="mobile-category-emoji">
-              {categoryVisuals[category.id] || category.icon || "✨"}
+              {hasCategoryIcon(category.id) ? (
+                <CategoryIcon id={category.id} />
+              ) : (
+                category.icon || fallbackEmoji
+              )}
             </span>
           </Link>
         ))}

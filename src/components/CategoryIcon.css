@@ -1,0 +1,16 @@
+/* Icônes de catégories — style autocollant brillant (variables --c1/--c2 posées par le composant) */
+.th-category-icon {
+  display: block;
+  width: 60px;
+  height: 60px;
+  overflow: visible;
+  stroke: #2b1b14;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  filter: url(#th-sticker);
+}
+.th-f { fill: var(--c1); }
+.th-g { fill: var(--c2); }
+.th-s { fill: none; stroke: #2b1b14; stroke-width: 2; }
+.th-d { fill: #2b1b14; stroke: none; }
